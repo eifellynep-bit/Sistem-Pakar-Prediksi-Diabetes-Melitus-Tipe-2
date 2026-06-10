@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pakar Diabetes - Pohon Keputusan Interaktif</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body {
+            background-color: #030408;
+            color: #f3f4f6;
+            overflow-x: hidden;
+        }
+
+        /* --- ADVANCED BACKGROUND EFFECTS --- */
+        @keyframes orbit {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        @keyframes gridMove {
+            0% { background-position: 0 0; }
+            100% { background-position: 50px 50px; }
+        }
+        @keyframes starTwinkle {
+            0%, 100% { opacity: 0.15; transform: scale(0.8); }
+            50% { opacity: 0.85; transform: scale(1.2); filter: drop-shadow(0 0 6px rgba(255,255,255,0.7)); }
+        }
+        @keyframes particleFloat {
+            0% { transform: translateY(100px) translateX(0); opacity: 0; }
+            10% { opacity: 0.3; }
+            90% { opacity: 0.3; }
+            100% { transform: translateY(-80vh) translateX(20px); opacity: 0; }
+        }
+
+        /* Nebula & Mesh Gradient Latar Belakang */
+        .nebula-bg {
+            position: absolute;
+            inset: 0;
+            background: 
+                radial-gradient(circle at 20% 30%, rgba(124, 58, 237, 0.12) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(6, 182, 212, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 50% 10%, rgba(236, 72, 153, 0.06) 0%, transparent 40%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Efek Grid Halus */
+        .cyber-grid {
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, rgba(124, 58, 237, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(124, 58, 237, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            mask-image: radial-gradient(circle at 50% 50%, black 50%, transparent 95%);
+            animation: gridMove 15s linear infinite;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Ornamen Lingkaran */
+        .tech-orbit {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            border: 1px dashed rgba(6, 182, 212, 0.15); 
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            animation: orbit 90s infinite linear;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Elemen Bintang Berkedip */
+        .star {
+            position: absolute;
+            color: rgba(255, 255, 255, 0.8);
+            user-select: none;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Wadah Partikel Melayang */
+        .particle-container {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .particle {
+            position: absolute;
+            background: #06b6d4;
+            border-radius: 50%;
+            filter: drop-shadow(0 0 3px #06b6d4);
+        }
+
+        /* Efek Transisi Layar */
+        #welcomeScreen {
+            transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #welcomeScreen.hide {
+            opacity: 0;
+            transform: scale(1.05);
+            pointer-events: none;
+        }
+
+        #mainApplication {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+        #mainApplication.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Grafis Pohon SVG */
+        .edge-line {
+            stroke: #374151;
+            stroke-width: 2.5;
+            fill: none;
+            transition: all 0.4s ease;
+        }
+        .node-circle {
+            fill: #111827;
+            stroke: #4b5563;
+            stroke-width: 3;
+            transition: all 0.4s ease;
+        }
+        .node-text {
+            font-family: ui-sans-serif, system-ui, sans-serif;
+            font-weight: 600;
+            font-size: 11px;
+            text-anchor: middle;
+            fill: #f3f4f6;
+            pointer-events: none;
+        }
+        .edge-line.active {
+            stroke: #ef4444 !important; 
+            stroke-width: 4.5 !important;
+        }
+        .node-circle.active {
+            fill: #1e1b4b !important;
+            stroke: #ef4444 !important;
+            filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.5));
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #020617;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative selection:bg-purple-500/30 selection:text-white">
+
+    <div id="welcomeScreen" class="fixed inset-0 bg-[#030408] z-50 flex flex-col items-center justify-center px-6 overflow-hidden">
+        
+        <div class="nebula-bg"></div>
+        <div class="cyber-grid"></div>
+        
+        <div class="tech-orbit" style="width: 500px; height: 500px; border-color: rgba(168, 85, 247, 0.15);"></div>
+        <div class="tech-orbit" style="width: 820px; height: 820px; animation-duration: 100s; animation-direction: reverse; border-color: rgba(6, 182, 212, 0.12);"></div>
+
+        <div class="star text-[11px] text-white/80" style="top: 15%; left: 16%; animation: starTwinkle 3.2s infinite ease-in-out;">✦</div>
+        <div class="star text-[15px] text-purple-400" style="top: 22%; right: 18%; animation: starTwinkle 4.5s infinite ease-in-out 0.8s;">✦</div>
+        <div class="star text-[10px] text-white/70" style="bottom: 25%; left: 22%; animation: starTwinkle 3.8s infinite ease-in-out 0.4s;">✦</div>
+        <div class="star text-[13px] text-cyan-400" style="bottom: 16%; right: 14%; animation: starTwinkle 4.2s infinite ease-in-out 1.2s;">✦</div>
+
+        <div class="particle-container">
+            <div class="particle" style="width: 3px; height: 3px; left: 15%; bottom: 10%; animation: particleFloat 14s infinite 1s;"></div>
+            <div class="particle" style="width: 3px; height: 3px; left: 75%; bottom: 15%; animation: particleFloat 12s infinite 0s;"></div>
+        </div>
+
+        <div class="text-center z-10 max-w-4xl flex flex-col items-center" style="animation: floatSlow 7s infinite ease-in-out;">
+            
+            <div class="flex flex-wrap items-center justify-center gap-3 mb-6">
+                <div class="bg-purple-950/25 border border-purple-500/30 text-purple-300 text-[10px] sm:text-[11px] uppercase font-bold tracking-[0.15em] px-3.5 py-1.5 rounded-lg backdrop-blur-md shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
+                    Struktur Data & Algoritma
+                </div>
+                <div class="bg-cyan-950/30 border border-cyan-400/40 text-cyan-300 text-[10px] sm:text-[11px] uppercase font-bold tracking-[0.15em] px-3.5 py-1.5 rounded-lg backdrop-blur-md flex items-center gap-2 shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
+                    <span class="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-pulse"></span>
+                    Kelompok 2
+                </div>
+                <div class="bg-pink-950/25 border border-pink-500/30 text-pink-300 text-[10px] sm:text-[11px] uppercase font-bold tracking-[0.15em] px-3.5 py-1.5 rounded-lg backdrop-blur-md shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
+                    Ujian Akhir Semester
+                </div>
+            </div>
+
+            <h1 class="text-[4.5vw] sm:text-3xl lg:text-[34px] font-black tracking-tight text-white leading-tight max-w-full mx-auto mb-3 drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]">
+                IMPLEMENTASI METODE DECISION TREE
+            </h1>
+            <h2 class="text-[3.5vw] sm:text-2xl lg:text-[26px] font-extrabold tracking-wide max-w-4xl mx-auto mb-6 drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]">
+                <span class="bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent">PADA PREDIKSI PENYAKIT DIABETES MELITUS TIPE 2</span>
+            </h2>
+            
+            <div class="w-16 h-1 bg-gradient-to-r from-purple-500 via-pink-500 to-cyan-500 mb-5 rounded-full shadow-[0_2px_8px_rgba(6,182,212,0.4)]"></div>
+
+            <p class="text-gray-400 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed mb-6 opacity-95 font-medium px-4">
+                Deteksi probabilitas risiko Diabetes Melitus berbasis algoritma decision tree dengan verifikasi otomatis dari 160 kasus klinis.
+            </p>
+
+            <div class="text-center mb-8">
+                <p class="text-xs font-bold tracking-[0.1em] text-gray-300 uppercase">Sains Data</p>
+                <p class="text-[11px] font-semibold text-purple-400 tracking-wider">Universitas Negeri Surabaya</p>
+            </div>
+
+            <button onclick="bukaAplikasi()" class="group relative px-8 py-3.5 bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 rounded-xl text-white font-bold text-xs tracking-wider uppercase transition-all duration-300 shadow-[0_0_20px_rgba(124,58,237,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer transform hover:-translate-y-0.5 active:translate-y-0 overflow-hidden">
+                <span class="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/15 to-transparent -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]"></span>
+                <span class="flex items-center gap-2.5">
+                    Masuk ke Dashboard Analisis
+                    <svg class="w-3.5 h-3.5 transform group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M13 5l7 7m0 0l-7 7m7-7H3"></path>
+                    </svg>
+                </span>
+            </button>
+        </div>
+
+        <div class="absolute bottom-6 left-0 right-0 text-center text-[9px] text-gray-600 font-semibold tracking-[0.25em] uppercase z-10 pointer-events-none opacity-50">
+            Decision Tree Algorithm &bull; Data Latih Valid
+        </div>
+    </div>
+
+
+    <div id="mainApplication" class="max-w-7xl w-full mx-auto hidden grid-cols-1 lg:grid-cols-12 gap-6 items-start z-10" style="display: none;">
+        
+        <header class="lg:col-span-12 mb-1 text-center lg:text-left">
+            <h2 class="text-2xl font-extrabold text-white tracking-tight">Dashboard Analisis Klinis Pasien</h2>
+            <p class="text-xs text-purple-400 font-medium mt-0.5">Media Demo Interaktif - Berdasarkan Aturan Pohon Keputusan </p>
+        </header>
+
+        <div class="lg:col-span-5 bg-slate-900/80 backdrop-blur-md p-6 rounded-2xl border border-slate-800 flex flex-col gap-4 shadow-xl self-stretch">
+            <div class="space-y-4">
+                <h3 class="text-sm font-bold text-gray-200 border-b border-slate-800 pb-2 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                    Rekam Data Fisiologis Pasien
+                </h3>
+                
+                <form id="medical-form" class="space-y-3.5" onsubmit="event.preventDefault(); prosesDiagnosa();">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Gula Darah Puasa (GDP)</label>
+                        <div class="relative">
+                            <input type="number" id="gdp" required min="1" step="any" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:ring-2 focus:ring-purple-500 outline-none" placeholder="Contoh: 135">
+                            <span class="absolute right-3 top-2.5 text-[10px] font-semibold text-gray-500">mg/dL</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Berat Badan</label>
+                            <div class="relative">
+                                <input type="number" id="bb" required min="1" step="any" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:ring-2 focus:ring-purple-500 outline-none" placeholder="kg">
+                                <span class="absolute right-3 top-2.5 text-[10px] font-semibold text-gray-500">kg</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Tinggi Badan</label>
+                            <div class="relative">
+                                <input type="number" id="tb" required min="1" step="any" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:ring-2 focus:ring-purple-500 outline-none" placeholder="cm">
+                                <span class="absolute right-3 top-2.5 text-[10px] font-semibold text-gray-500">cm</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wide mb-1">Tekanan Darah Sistolik</label>
+                        <div class="relative">
+                            <input type="number" id="td" required min="1" step="any" class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:ring-2 focus:ring-purple-500 outline-none" placeholder="Contoh: 125">
+                            <span class="absolute right-3 top-2.5 text-[10px] font-semibold text-gray-500">mmHg</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 px-4 rounded-xl transition duration-200 text-xs shadow-md cursor-pointer">
+                        Proses & Jalankan Diagnosa
+                    </button>
+                </form>
+
+                <div class="p-3 rounded-xl border border-slate-800 bg-slate-950 text-center transition-all duration-300">
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-gray-500 block mb-1">DIAGNOSA AKHIR:</span>
+                    <div id="diagnosa-val" class="text-xs font-black mt-0.5 text-gray-500">
+                        Menunggu Input Data Pasien...
+                    </div>
+                </div>
+                
+                <div class="flex flex-col gap-1">
+                    <span class="text-[9px] font-bold uppercase tracking-wider text-gray-500">Keterangan Validasi Sistem Pakar</span>
+                    <div id="textbox-output" class="w-full h-56 p-3 bg-slate-950 text-emerald-400 font-mono text-[11px] rounded-xl border border-slate-800 overflow-y-auto leading-relaxed whitespace-pre-line custom-scroll">
+                        Log penalaran otomatis berbasis data 160 sampel jurnal akan ter-generate di sini saat Anda menekan tombol proses...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-slate-900/80 backdrop-blur-md p-5 rounded-2xl border border-slate-800 shadow-xl flex flex-col items-center self-stretch justify-center">
+            <div class="w-full flex justify-between items-center mb-3">
+                <h3 class="text-sm font-bold text-gray-300">Skema Alur Keputusan Dinamis </h3>
+                <span class="text-[10px] bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-md font-medium text-gray-400">Radius Konstan (r=45)</span>
+            </div>
+            
+            <div class="w-full overflow-x-auto border border-slate-800 rounded-xl bg-slate-950/50 p-2">
+                <svg id="tree-svg" viewBox="0 0 800 680" class="w-full h-auto min-w-[750px]">
+                    <defs>
+                        <marker id="arrow" viewBox="0 0 10 10" refX="48" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#374151" />
+                        </marker>
+                        <marker id="arrow-active" viewBox="0 0 10 10" refX="48" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
+                        </marker>
+                    </defs>
+
+                    <path id="edge-gdp-under" class="edge-line" d="M 400,60 L 620,150" marker-end="url(#arrow)"/>
+                    <path id="edge-gdp-over" class="edge-line" d="M 400,60 L 180,150" marker-end="url(#arrow)"/>
+                    <path id="edge-under120-neg1" class="edge-line" d="M 620,150 L 620,260" marker-end="url(#arrow)"/>
+                    <path id="edge-over120-bmi" class="edge-line" d="M 180,150 L 180,260" marker-end="url(#arrow)"/>
+                    <path id="edge-bmi-uw" class="edge-line" d="M 180,260 L 80,380" marker-end="url(#arrow)"/>
+                    <path id="edge-bmi-norm" class="edge-line" d="M 180,260 L 220,380" marker-end="url(#arrow)"/>
+                    <path id="edge-bmi-ow" class="edge-line" d="M 180,260 L 360,380" marker-end="url(#arrow)"/>
+                    <path id="edge-uw-neg2" class="edge-line" d="M 80,380 L 80,490" marker-end="url(#arrow)"/>
+                    <path id="edge-norm-rule1" class="edge-line" d="M 220,380 L 220,490" marker-end="url(#arrow)"/>
+                    <path id="edge-ow-tensi" class="edge-line" d="M 360,380 L 460,490" marker-end="url(#arrow)"/>
+                    <path id="edge-tensi-low" class="edge-line" d="M 460,490 L 320,590" marker-end="url(#arrow)"/>
+                    <path id="edge-tensi-norm" class="edge-line" d="M 460,490 L 480,590" marker-end="url(#arrow)"/>
+                    <path id="edge-tensi-hiper" class="edge-line" d="M 460,490 L 640,590" marker-end="url(#arrow)"/>
+
+                    <g id="node-GDP"><circle class="node-circle" cx="400" cy="60" r="45"/><text class="node-text" x="400" y="64">GDP</text></g>
+                    <g id="node-less120"><circle class="node-circle" cx="620" cy="150" r="45"/><text class="node-text" x="620" y="154">&lt; 120 mg/dL</text></g>
+                    <g id="node-more120"><circle class="node-circle" cx="180" cy="150" r="45"/><text class="node-text" x="180" y="154">&gt; 120 mg/dL</text></g>
+                    <g id="node-neg1"><circle class="node-circle" cx="620" cy="260" r="45"/><text class="node-text" x="620" y="264">NEGATIF</text></g>
+                    <g id="node-bmi"><circle class="node-circle" cx="180" cy="260" r="45"/><text class="node-text" x="180" y="264">Analisis BMI</text></g>
+                    <g id="node-bmi-underweight"><circle class="node-circle" cx="80" cy="380" r="45"></circle><text class="node-text" x="80" y="376" font-size="10px">Underweight</text><text class="node-text" x="80" y="390" font-size="8px" fill="#9ca3af">(&lt; 18.5)</text></g>
+                    <g id="node-bmi-normal"><circle class="node-circle" cx="220" cy="380" r="45"></circle><text class="node-text" x="220" y="376" font-size="10px">Normal</text><text class="node-text" x="220" y="390" font-size="8px" fill="#9ca3af">(18.5 - 24.9)</text></g>
+                    <g id="node-bmi-overweight"><circle class="node-circle" cx="360" cy="380" r="45"></circle><text class="node-text" x="360" y="376" font-size="10px">Overweight</text><text class="node-text" x="360" y="390" font-size="8px" fill="#9ca3af">(&gt;= 25.0)</text></g>
+                    <g id="node-neg2"><circle class="node-circle" cx="80" cy="490" r="45"/><text class="node-text" x="80" y="494">NEGATIF</text></g>
+                    <g id="node-rule1"><circle class="node-circle" cx="220" cy="490" r="45"></circle><text class="node-text" x="220" y="484">POSITIF</text><text class="node-text" x="220" y="498" font-size="9px" fill="#f87171">(Rule 1)</text></g>
+                    <g id="node-tensi"><circle class="node-circle" cx="460" cy="490" r="45"/><text class="node-text" x="460" y="494">Cek Tensi</text></g>
+                    <g id="node-neg3"><circle class="node-circle" cx="320" cy="590" r="45"></circle><text class="node-text" x="320" y="584">NEGATIF</text><text class="node-text" x="320" y="596" font-size="8px" fill="#34d399">(TD &lt; 90)</text></g>
+                    <g id="node-rule2"><circle class="node-circle" cx="480" cy="590" r="45"></circle><text class="node-text" x="480" y="580">POSITIF</text><text class="node-text" x="480" y="592" font-size="8px" fill="#f87171">(Rule 2)</text><text class="node-text" x="480" y="602" font-size="7px" fill="#9ca3af">(TD Normal)</text></g>
+                    <g id="node-rule3"><circle class="node-circle" cx="640" cy="590" r="45"></circle><text class="node-text" x="640" y="580">POSITIF</text><text class="node-text" x="640" y="592" font-size="8px" fill="#f87171">(Rule 3)</text><text class="node-text" x="640" y="602" font-size="7px" fill="#9ca3af">(Hipertensi)</text></g>
+                </svg>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        function bukaAplikasi() {
+            document.getElementById('welcomeScreen').classList.add('hide');
+            setTimeout(() => {
+                let mainApp = document.getElementById('mainApplication');
+                mainApp.classList.remove('hidden');
+                mainApp.style.display = 'grid'; 
+                setTimeout(() => {
+                    mainApp.classList.add('show');
+                }, 50);
+            }, 550);
+        }
+
+        const DATA_JURNAL = {
+            total_sampel: 160,
+            positif_rule1: 3,
+            positif_rule2: 1,
+            positif_rule3: 6,
+            total_positif: 10
+        };
+
+        function hitungBmi(berat, tinggiCm) {
+            let tinggiM = tinggiCm / 100;
+            let bmiScore = berat / (tinggiM * tinggiM);
+            let kategori = "";
+            if (bmiScore < 18.5) kategori = "Underweight (< 18.5)";
+            else if (bmiScore >= 18.5 && bmiScore <= 24.9) kategori = "Normal (18.5 - 24.9)";
+            else kategori = "Overweight (>= 25.0)";
+            return { score: bmiScore, kategori: kategori };
+        }
+
+        function tentukanKategoriTd(sistolik) {
+            if (sistolik < 90) return "TD Rendah (< 90)";
+            else if (sistolik >= 90 && sistolik <= 120) return "TD Normal (90 - 120)";
+            else return "TD Hipertensi (> 120)";
+        }
+
+        function prosesDiagnosa() {
+            let g = parseFloat(document.getElementById('gdp').value);
+            let bb = parseFloat(document.getElementById('bb').value);
+            let tb = parseFloat(document.getElementById('tb').value);
+            let td = parseFloat(document.getElementById('td').value);
+
+            if (isNaN(g) || isNaN(bb) || isNaN(tb) || isNaN(td)) {
+                alert("Mohon isi semua data medis dengan angka yang valid!");
+                return;
+            }
+
+            let bmiObj = hitungBmi(bb, tb);
+            let tdKat = tentukanKategoriTd(td);
+
+            // Reset status aktif dari node & edge sebelumnya
+            document.querySelectorAll('.edge-line, .node-circle').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            let hasilDiagnosa = "";
+            let logTeks = "";
+            let persenPos = 0;
+            let persenNeg = 0;
+            
+            let pathNodes = ["node-GDP"];
+            let pathEdges = [];
+            let totalSampel = DATA_JURNAL.total_sampel;
+
+            if (g < 120) {
+                pathNodes.push("node-less120", "node-neg1");
+                pathEdges.push("edge-gdp-under", "edge-under120-neg1");
+                
+                hasilDiagnosa = "RISIKO RENDAH (NEGATIF)";
+                persenPos = 0.00;
+                persenNeg = 100.00;
+                logTeks = `[ANALISIS METRIK TUBUH]:\n• Gula Darah Puasa (GDP) < 120 mg/dL\n\n[LOG PENALARAN SISTEM]:\nKarena GDP Anda berada di bawah batas kritis 120 mg/dL, alur keputusan langsung diarahkan menuju simpul akhir NEGATIF.\n\n[VALIDASI STATISTIK JURNAL]:\nBerdasarkan basis data dari 160 kasus sampel klinis, 100% pasien pada rute ini terbukti bebas dari diabetes (Akurasi Prediksi: 100%).`;
+            } else {
+                pathNodes.push("node-more120", "node-bmi");
+                pathEdges.push("edge-gdp-over", "edge-over120-bmi");
+
+                if (bmiObj.kategori.includes("Underweight")) {
+                    pathNodes.push("node-bmi-underweight", "node-neg2");
+                    pathEdges.push("edge-bmi-uw", "edge-uw-neg2");
+
+                    hasilDiagnosa = "RISIKO RENDAH (NEGATIF)";
+                    persenPos = 0.00;
+                    persenNeg = 100.00;
+                    logTeks = `[ANALISIS METRIK TUBUH]:\n• Gula Darah Puasa: ${g} mg/dL (> 120 mg/dL)\n• Skor BMI: ${bmiObj.score.toFixed(1)} (${bmiObj.kategori})\n\n[LOG PENALARAN SISTEM]:\nGDP tergolong tinggi, namun indeks massa tubuh Anda termasuk dalam kategori berat badan kurang (Underweight). Alur diarahkan ke simpul akhir NEGATIF.\n\n[VALIDASI STATISTIK JURNAL]:\nPada data latih jurnal 160 kasus, pasien dengan GDP tinggi namun underweight tidak menunjukkan perkembangan diabetes (Akurasi: 100%).`;
+                } 
+                else if (bmiObj.kategori.includes("Normal")) {
+                    pathNodes.push("node-bmi-normal", "node-rule1");
+                    pathEdges.push("edge-bmi-norm", "edge-norm-rule1");
+
+                    let kasus = DATA_JURNAL.positif_rule1;
+                    persenPos = (kasus / totalSampel) * 100;
+                    persenNeg = 100 - persenPos;
+
+                    hasilDiagnosa = "POTENSI POSITIF (Rule 1)";
+                    logTeks = `[ANALISIS METRIK TUBUH]:\n• Gula Darah Puasa: ${g} mg/dL (> 120 mg/dL)\n• Skor BMI: ${bmiObj.score.toFixed(1)} (${bmiObj.kategori})\n\n[LOG PENALARAN SISTEM]:\nKombinasi GDP tinggi (>120) dengan kondisi berat badan Normal memicu Rule 1 sistem pakar untuk menetapkan status Potensi Diabetes.\n\n[VALIDASI STATISTIK JURNAL]:\nJalur ini mewakili proporsi ${kasus} kasus dari total ${totalSampel} keseluruhan sampel data jurnal (${persenPos.toFixed(2)}% dari total populasi sampel).`;
+                } 
+                else if (bmiObj.kategori.includes("Overweight")) {
+                    pathNodes.push("node-bmi-overweight", "node-tensi");
+                    pathEdges.push("edge-bmi-ow", "edge-ow-tensi");
+
+                    if (tdKat.includes("Rendah")) {
+                        pathNodes.push("node-neg3");
+                        pathEdges.push("edge-tensi-low");
+
+                        hasilDiagnosa = "RISIKO RENDAH (NEGATIF)";
+                        persenPos = 0.00;
+                        persenNeg = 100.00;
+                        logTeks = `[ANALISIS METRIK TUBUH]:\n• Gula Darah Puasa: ${g} mg/dL (> 120 mg/dL)\n• Skor BMI: ${bmiObj.score.toFixed(1)} (${bmiObj.kategori})\n• Tekanan Darah: ${td} mmHg (${tdKat})\n\n[LOG PENALARAN SISTEM]:\nGDP tinggi dan berat badan Overweight, namun tekanan darah sistolik yang rendah mengeliminasi indikator komplikasi klinis utama. Rute berakhir di simpul NEGATIF.\n\n[VALIDASI STATISTIK JURNAL]:\nData rekam medis 160 sampel jurnal memvalidasi rute ini sebagai area aman (Akurasi: 100%).`;
+                    } 
+                    else if (tdKat.includes("Normal")) {
+                        pathNodes.push("node-rule2");
+                        pathEdges.push("edge-tensi-norm");
+
+                        let kasus = DATA_JURNAL.positif_rule2;
+                        persenPos = (kasus / totalSampel) * 100;
+                        persenNeg = 100 - persenPos;
+
+                        hasilDiagnosa = "POTENSI POSITIF (Rule 2)";
+                        logTeks = `[ANALISIS METRIK TUBUH]:\n• Gula Darah Puasa: ${g} mg/dL (> 120 mg/dL)\n• Skor BMI: ${bmiObj.score.toFixed(1)} (${bmiObj.kategori})\n• Tekanan Darah: ${td} mmHg (${tdKat})\n\n[LOG PENALARAN SISTEM]:\nKombinasi GDP tinggi, berat badan berlebih (Overweight), serta tekanan darah normal memicu Rule 2 keputusan klinis.\n\n[VALIDASI STATISTIK JURNAL]:\nJalur ini mewakili proporsi ${kasus} kasus dari total ${totalSampel} keseluruhan sampel data jurnal (${persenPos.toFixed(2)}% dari total populasi sampel).`;
+                    } 
+                    else if (tdKat.includes("Hipertensi")) {
+                        pathNodes.push("node-rule3");
+                        pathEdges.push("edge-tensi-hiper");
+
+                        let kasus = DATA_JURNAL.positif_rule3;
+                        persenPos = (kasus / totalSampel) * 100;
+                        persenNeg = 100 - persenPos;
+
+                        hasilDiagnosa = "POTENSI POSITIF (Rule 3)";
+                        logTeks = `[ANALISIS METRIK TUBUH]:\n• Gula Darah Puasa: ${g} mg/dL (> 120 mg/dL)\n• Skor BMI: ${bmiObj.score.toFixed(1)} (${bmiObj.kategori})\n• Tekanan Darah: ${td} mmHg (${tdKat})\n\n[LOG PENALARAN SISTEM]:\nKombinasi faktor risiko paling krusial terpenuhi: GDP tinggi, Berat Overweight, disertai Tekanan Hipertensi. Sistem menetapkan Rule 3 Bahaya Positif.\n\n[VALIDASI STATISTIK JURNAL]:\nIni adalah klaster infeksi terbesar di jurnal, mewakili proporsi ${kasus} kasus dari total ${totalSampel} keseluruhan sampel data (${persenPos.toFixed(2)}% dari total populasi sampel).`;
+                    }
+                }
+            }
+
+            // Render Hasil Teks ke UI Dashboard
+            let diagElement = document.getElementById('diagnosa-val');
+            diagElement.innerHTML = `<span class="block text-[13px] font-black uppercase tracking-wider mb-1">${hasilDiagnosa}</span>
+                                     <span class="text-[11px] font-medium opacity-90">
+                                         Kemungkinan Positif: <strong class="underline">${persenPos.toFixed(2)}%</strong> | 
+                                         Kemungkinan Negatif: <strong class="underline">${persenNeg.toFixed(2)}%</strong>
+                                     </span>`;
+            
+            if (hasilDiagnosa.includes("POSITIF")) {
+                diagElement.className = "text-xs mt-0.5 text-red-400 bg-red-950/40 p-2.5 rounded-xl border border-red-900/50 shadow-inner";
+            } else {
+                diagElement.className = "text-xs mt-0.5 text-emerald-400 bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-900/50 shadow-inner";
+            }
+
+            document.getElementById('textbox-output').innerText = logTeks;
+
+            // Animasi Nyala Jalur SVG (Nodes & Edges)
+            pathNodes.forEach(nodeId => {
+                let nodeElement = document.getElementById(nodeId);
+                if (nodeElement) {
+                    let circle = nodeElement.querySelector('circle');
+                    if (circle) circle.classList.add('active');
+                }
+            });
+
+            pathEdges.forEach(edgeId => {
+                let edgeElement = document.getElementById(edgeId);
+                if (edgeElement) {
+                    edgeElement.classList.add('active');
+                }
+            });
+        }
+    </script>
+</body>
+</html>
